@@ -43,3 +43,4 @@ vignettes/*.pdf
 # R Environment Variables
 .Renviron
 .positai
+clase4/notebooks/models/tune_rf_embed.rds
