@@ -175,7 +175,7 @@ wf_idf <- workflow() %>%
 Tunear un random forest sobre una matriz TF-IDF de 5000 columnas es costoso (12 combinaciones × 5 folds = 60 modelos). Por eso, guardamos el resultado en un archivo `.rds`: si el archivo ya existe, se lee; si no, se ejecuta el tuneo y se guarda.
 
 ```{r}
-path_tune_idf <- './models/tune_rf_idf.rds'
+path_tune_idf <- './clase4/models/tune_rf_idf.rds'
 
 if (file.exists(path_tune_idf)) {
         tune_rf_idf <- read_rds(path_tune_idf)
@@ -398,21 +398,21 @@ embed_folds <- vfold_cv(train_embed, v = 5)
 
 ### Entrenamiento
 ```{r}
-path_tune_embed <- './models/tune_rf_embed.rds'
-
-if (file.exists(path_tune_embed)) {
-        tune_rf_embed <- read_rds(path_tune_embed)
-} else {
-        tictoc::tic()
-        tune_rf_embed <- tune_grid(
-                wf_embed,
-                embed_folds,
-                grid = grid_rf_embed,
-                control = control_grid(save_pred = TRUE)
-        )
-        tictoc::toc()
-        write_rds(tune_rf_embed, path_tune_embed)
-}
+path_tune_embed <- './clase4/models/tune_rf_embed.rds'
+tune_rf_embed <- read_rds(path_tune_embed)
+# if (file.exists(path_tune_embed)) {
+#         tune_rf_embed <- read_rds(path_tune_embed)
+# } else {
+#         tictoc::tic()
+#         tune_rf_embed <- tune_grid(
+#                 wf_embed,
+#                 embed_folds,
+#                 grid = grid_rf_embed,
+#                 control = control_grid(save_pred = TRUE)
+#         )
+#         tictoc::toc()
+#         write_rds(tune_rf_embed, path_tune_embed)
+# }
 ```
 
 ### Evaluación

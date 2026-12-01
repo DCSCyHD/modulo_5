@@ -1482,7 +1482,7 @@ border-radius: 0px;
 Lenguaje (LLMs)</h1>
 <h3 class="subtitle">Usando Gemini con R</h3>
 <h4 class="author">Germán Rosati</h4>
-<h4 class="date">27 octubre, 2025</h4>
+<h4 class="date">24 noviembre, 2026</h4>
 
 </div>
 
@@ -1821,11 +1821,11 @@ para trabajar con Gemini. Se llama, como no podía ser de otra forma, <a href="h
 <p>Cargamos, ahora, los paquetes…</p>
 <pre class="r"><code>library(tidyverse)</code></pre>
 <pre><code>## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-## ✔ dplyr     1.1.4     ✔ readr     2.1.5
-## ✔ forcats   1.0.0     ✔ stringr   1.5.1
-## ✔ ggplot2   3.5.2     ✔ tibble    3.2.1
-## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
-## ✔ purrr     1.0.4     
+## ✔ dplyr     1.2.1     ✔ readr     2.2.0
+## ✔ forcats   1.0.1     ✔ stringr   1.6.0
+## ✔ ggplot2   4.0.3     ✔ tibble    3.3.1
+## ✔ lubridate 1.9.5     ✔ tidyr     1.3.2
+## ✔ purrr     1.2.2     
 ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
 ## ✖ dplyr::filter() masks stats::filter()
 ## ✖ dplyr::lag()    masks stats::lag()
@@ -1855,7 +1855,7 @@ setAPI(api)</code></pre>
 buena práctica, en general) hay varias formas de hacer esto un poquito
 más seguro. Vamos a ver una muy simple:</p>
 <pre class="r"><code>setAPI(read_lines(&quot;../gemini_credentials.txt&quot;))</code></pre>
-<pre><code>## ℹ API key ...T7Ts is set.</code></pre>
+<pre><code>## ℹ API key ...GsKI is set.</code></pre>
 <pre><code>## → You may try `gemini_chat(&#39;What is CRAN?&#39;)`</code></pre>
 <p>Acá guardamos la key en un archivo de texto y simplemente la cargamos
 mediante <code>read_lines()</code>. De esta forma no se hace visible en
@@ -1863,70 +1863,114 @@ el script. Hay otros paquetes y otras formas para hacer esto de forma
 más sistemática, pero para los efectos de este ejercicio con esto nos
 alcanza.</p>
 <p>Probemos si ha funcionado:</p>
-<pre class="r"><code>test &lt;- gemini(&quot;¿Cómo puedo escribir un buen prompt?&quot;)</code></pre>
+<pre class="r"><code>test &lt;- gemini_chat(&quot;¿Cómo puedo escribir un buen prompt?&quot;, model = &quot;2.5-flash&quot;)</code></pre>
 <pre><code>## Gemini is answering...</code></pre>
-<pre class="r"><code>cat(test)</code></pre>
-<pre><code>## Crear un buen prompt es esencial para obtener los resultados que deseas de un modelo de lenguaje como yo. Aquí te dejo una guía completa con consejos y ejemplos para escribir prompts efectivos:
+<pre class="r"><code>cat(test$outputs)</code></pre>
+<pre><code>## Escribir un buen prompt es un arte y una ciencia. Es la clave para desbloquear el verdadero potencial de las inteligencias artificiales generativas. Aquí tienes una guía completa con los principios, componentes y estrategias para crear prompts efectivos:
 ## 
-## **Principios Fundamentales:**
+## ---
 ## 
-## *   **Claridad:** El principio más importante.  Debes ser **preciso y específico** en lo que quieres. Evita la ambigüedad.
-## *   **Contexto:** Proporciona suficiente información para que el modelo entienda tu petición.  ¿De qué tema hablas? ¿Cuál es el propósito de la respuesta?
-## *   **Formato:** Indica claramente el formato que esperas en la respuesta (ej. lista, párrafo, código, tabla).
-## *   **Limitaciones:** Define restricciones si las necesitas (ej. número de palabras, tono, estilo).
-## *   **Revisión:** Revisa tu prompt antes de enviarlo.  ¿Podría interpretarse de otra manera? ¿Falta información crucial?
+## ### Principios Fundamentales de un Buen Prompt
 ## 
-## **Estructura de un buen Prompt (Opcional, pero útil):**
+## 1.  **Claridad:** El prompt debe ser fácil de entender. Evita la ambigüedad y el lenguaje vago.
+## 2.  **Especificidad:** Cuanto más detallado seas, mejor. No asumas que la IA conoce tu contexto o tus intenciones.
+## 3.  **Contexto:** Proporciona toda la información de fondo relevante que la IA necesita para entender la tarea.
+## 4.  **Objetivo Claro:** Define exactamente qué esperas como resultado. ¿Qué quieres que la IA haga?
 ## 
-## Si bien no siempre es necesario, puedes estructurar tus prompts de esta manera para mayor claridad:
+## ---
 ## 
-## 1.  **Rol:** (Opcional)  Indica al modelo que asuma un rol específico (ej. &quot;Actúa como un experto en marketing digital...&quot;) Esto puede influir en el tono y el enfoque de la respuesta.
-## 2.  **Tarea:** Describe la tarea principal que quieres que el modelo realice (ej. &quot;Escribe un anuncio publicitario...&quot;, &quot;Resúmame este artículo...&quot;, &quot;Traduce este texto...&quot;).
-## 3.  **Contexto:** Proporciona información de fondo relevante para la tarea (ej. &quot;para un nuevo producto...&quot;, &quot;el artículo trata sobre...&quot;, &quot;el texto está en inglés...&quot;).
-## 4.  **Instrucciones:**  Detalla las instrucciones específicas que debe seguir el modelo (ej. &quot;usa un tono persuasivo...&quot;, &quot;destaca los beneficios...&quot;, &quot;traduce al español coloquial...&quot;).
-## 5.  **Formato:** Especifica el formato deseado para la respuesta (ej. &quot;en forma de lista...&quot;, &quot;en un párrafo conciso...&quot;, &quot;en formato JSON...&quot;).
-## 6.  **Limitaciones:**  Define cualquier restricción o límite (ej. &quot;no más de 100 palabras...&quot;, &quot;usa un lenguaje sencillo...&quot;, &quot;no incluyas información falsa...&quot;).
-## 7.  **Ejemplo (Opcional pero muy útil):** Proporciona un ejemplo de la respuesta que esperas.  Esto ayuda enormemente a guiar al modelo.
+## ### Componentes Clave de un Prompt Efectivo
 ## 
-## **Técnicas Avanzadas para Mejorar tus Prompts:**
+## Un buen prompt a menudo incluye una combinación de estos elementos:
 ## 
-## *   **Prompt Engineering:**  La práctica de refinar y experimentar con prompts para obtener mejores resultados.
-## *   **Few-Shot Learning:** Proporcionar al modelo algunos ejemplos de entrada y salida deseada (como en el punto 7 anterior, &quot;Ejemplo&quot;).  Esto le enseña al modelo el patrón que buscas.
-## *   **Chain-of-Thought Prompting:**  Solicitar al modelo que explique su razonamiento paso a paso antes de dar la respuesta final. Esto puede mejorar la precisión y la comprensión. (Ej: &quot;Explica paso a paso cómo resolverías este problema y luego da la solución.&quot;)
-## *   **Temperature Adjustment:** Ajusta el parámetro de &quot;temperatura&quot; (si la plataforma te lo permite). Una temperatura más baja produce respuestas más predecibles y conservadoras, mientras que una temperatura más alta genera respuestas más creativas y aleatorias (pero también potencialmente menos precisas).
-## *   **Iteración:** No te rindas si la primera respuesta no es perfecta.  Refina tu prompt basándote en la respuesta que recibiste.  Añade más contexto, sé más específico, o ajusta el formato.
+## 1.  **Rol (Persona):** Pídele a la IA que actúe como un experto en un campo específico. Esto ayuda a enfocar su respuesta.
+##     *   **Ejemplo:** &quot;Actúa como un experimentado redactor de marketing digital.&quot;
+##     *   **Ejemplo:** &quot;Eres un crítico de cine profesional y objetivo.&quot;
 ## 
-## **Ejemplos de Buenos Prompts vs. Prompts Débiles:**
+## 2.  **Tarea (Task):** La instrucción principal de lo que quieres que la IA haga. Sé directo.
+##     *   **Ejemplo:** &quot;Escribe un artículo de blog sobre los beneficios de la meditación.&quot;
+##     *   **Ejemplo:** &quot;Genera 5 ideas de títulos pegadizos para un podcast sobre sostenibilidad.&quot;
 ## 
-## **Ejemplo 1: Escribir un email**
+## 3.  **Audiencia (Audience):** Especifica para quién está destinado el resultado. Esto influye en el tono, el vocabulario y la complejidad.
+##     *   **Ejemplo:** &quot;El artículo debe ser para principiantes en meditación.&quot;
+##     *   **Ejemplo:** &quot;Los títulos deben atraer a un público joven y consciente del medio ambiente.&quot;
 ## 
-## *   **Débil:** &quot;Escribe un email.&quot; (Demasiado vago)
-## *   **Mejor:** &quot;Actúa como un asistente personal. Escribe un email para mi jefe, [Nombre del Jefe], solicitando una reunión para discutir el progreso del proyecto [Nombre del Proyecto].  Menciona que tengo actualizaciones importantes y que quiero presentar un plan para la siguiente fase.  Propón tres horarios posibles: Lunes a las 10am, Martes a las 2pm, y Miércoles a las 11am.  Mantén un tono profesional y conciso. El email no debe superar los 150 palabras.&quot;
+## 4.  **Formato (Format):** Indica cómo debe presentarse la respuesta.
+##     *   **Ejemplo:** &quot;La respuesta debe ser una lista numerada.&quot;
+##     *   **Ejemplo:** &quot;El artículo debe tener una introducción, 3 secciones principales y una conclusión.&quot;
+##     *   **Ejemplo:** &quot;Escribe el código en Python.&quot;
+##     *   **Ejemplo:** &quot;Responde en formato de tabla con dos columnas: &#39;Ventaja&#39; y &#39;Desventaja&#39;.&quot;
 ## 
-## **Ejemplo 2: Resumir un Artículo**
+## 5.  **Tono (Tone):** Define la voz y la actitud de la respuesta.
+##     *   **Ejemplo:** &quot;El tono debe ser informativo pero cercano.&quot;
+##     *   **Ejemplo:** &quot;Utiliza un lenguaje formal y académico.&quot;
+##     *   **Ejemplo:** &quot;El tono debe ser humorístico y ligero.&quot;
 ## 
-## *   **Débil:** &quot;Resume este artículo.&quot; (Falta contexto)
-## *   **Mejor:** &quot;Resume este artículo: [Pegar el artículo aquí].  Quiero un resumen conciso de los puntos principales del artículo, dirigido a un público que no está familiarizado con el tema. Incluye los argumentos clave, las conclusiones principales y cualquier dato relevante. El resumen debe tener entre 200 y 250 palabras.&quot;
+## 6.  **Restricciones/Limitaciones (Constraints):** Especifica lo que la IA *no* debe hacer o los límites de la respuesta.
+##     *   **Ejemplo:** &quot;El artículo no debe exceder las 500 palabras.&quot;
+##     *   **Ejemplo:** &quot;Evita usar jerga técnica.&quot;
+##     *   **Ejemplo:** &quot;No incluyas opiniones personales, solo hechos.&quot;
+##     *   **Ejemplo:** &quot;Solo utiliza fuentes que daten de 2020 en adelante.&quot;
 ## 
-## **Ejemplo 3: Generar Ideas para un Nombre de Producto**
+## 7.  **Ejemplos (Few-Shot Prompting):** Si la tarea es compleja o requiere un estilo muy específico, proporciona uno o dos ejemplos de la respuesta deseada. Esto es increíblemente potente.
+##     *   **Ejemplo:** &quot;Aquí tienes un ejemplo del tipo de resumen que busco: [Texto original] -&gt; [Resumen deseado].&quot;
+##     *   **Ejemplo:** &quot;Si la pregunta es &#39;¿Cuál es la capital de Francia?&#39;, la respuesta debe ser &#39;París&#39;. Ahora, ¿Cuál es la capital de Italia?&quot;
 ## 
-## *   **Débil:** &quot;Dame ideas para un nombre.&quot; (No hay especificidad)
-## *   **Mejor:** &quot;Necesito ideas para el nombre de una nueva aplicación móvil que ayuda a los usuarios a aprender un nuevo idioma de forma divertida y sencilla. El nombre debe ser corto, pegadizo, fácil de recordar y debe transmitir la idea de aprendizaje y diversión.  Por favor, genera 10 opciones diferentes.&quot;
+## 8.  **Información de Fondo (Background Information):** Cualquier dato o texto que la IA necesite procesar o tener en cuenta.
+##     *   **Ejemplo:** &quot;Aquí tienes el texto sobre el que necesito que hagas un resumen: [pega el texto aquí].&quot;
+##     *   **Ejemplo:** &quot;Considera que nuestra empresa se llama &#39;EcoSoluciones&#39; y nos dedicamos a la energía renovable.&quot;
 ## 
-## **Ejemplo 4: Generar Código**
+## ---
 ## 
-## *   **Débil:** &quot;Escribe un programa en Python.&quot;
-## *   **Mejor:** &quot;Escribe un programa en Python que tome una lista de números como entrada y devuelva la suma de todos los números pares en la lista. Comenta el código para que sea fácil de entender. Incluye ejemplos de uso.&quot;
+## ### Estrategias Avanzadas y Consejos Prácticos
 ## 
-## **Consejos Adicionales:**
+## *   **Iteración:** No esperes la respuesta perfecta en el primer intento. Prueba, evalúa y refina tu prompt. Es un proceso de ensayo y error.
+## *   **Divide y Vencerás (Chain of Thought/Decomposition):** Para tareas complejas, desglosa el prompt en pasos más pequeños. Pídele a la IA que piense paso a paso.
+##     *   **Ejemplo:** &quot;Primero, analiza los pros y los contras de la energía solar. Segundo, compara la energía solar con la eólica. Tercero, concluye cuál es más adecuada para uso doméstico en tu región.&quot;
+##     *   **Ejemplo:** &quot;Piensa paso a paso. Explica tu razonamiento antes de dar la respuesta final.&quot;
+## *   **Preguntas Aclaratorias:** Si la IA no entiende, puedes pedirle que te haga preguntas. &quot;Si necesitas más información para dar una respuesta completa, hazme preguntas.&quot;
+## *   **Sé Conciso, Pero Detallado:** Elimina las palabras innecesarias, pero asegúrate de incluir todos los detalles importantes. Cada palabra cuenta.
+## *   **Usa Marcadores (Bullet Points/Números):** Organiza tu prompt con listas para que sea más fácil de leer y para que la IA procese cada instrucción por separado.
+## *   **Negación Explícita:** Si hay algo que definitivamente *no* quieres, dilo claramente. &quot;No uses adjetivos superlativos.&quot;
+## *   **Prueba con Variaciones:** Un pequeño cambio en una palabra puede tener un gran impacto. Experimenta con sinónimos o frases alternativas.
 ## 
-## *   **Experimenta:** La mejor manera de aprender a escribir buenos prompts es experimentar. Prueba diferentes enfoques y ve qué funciona mejor para ti.
-## *   **Sé Creativo:** No tengas miedo de probar prompts inusuales o creativos. A veces, las ideas más inesperadas producen los mejores resultados.
-## *   **Sé Paciente:** A veces, lleva varios intentos obtener la respuesta que buscas. No te frustres y sigue ajustando tus prompts.
-## *   **Utiliza Herramientas:** Existen herramientas en línea que te ayudan a crear y refinar prompts. Busca &quot;prompt engineering tools&quot;.
-## *   **Lee la Documentación:** Si estás utilizando una plataforma específica, lee su documentación sobre cómo escribir prompts efectivos.
+## ---
 ## 
-## En resumen, escribir un buen prompt es un arte y una ciencia. Requiere claridad, especificidad, contexto y experimentación.  Cuanto más practiques, mejor te volverás.  ¡Mucha suerte!</code></pre>
+## ### Ejemplos Prácticos
+## 
+## **Ejemplo 1: Blog Post**
+## 
+## *   **Prompt Malo:** &quot;Escribe sobre comida sana.&quot; (Demasiado vago)
+## 
+## *   **Prompt Bueno:**
+##     &quot;**Rol:** Actúa como un nutricionista y bloguero de bienestar.
+##     **Tarea:** Escribe un artículo de blog atractivo.
+##     **Tema:** &#39;5 Desayunos Saludables y Rápidos para Empezar tu Día con Energía&#39;.
+##     **Audiencia:** Personas ocupadas que buscan opciones de desayuno nutritivas pero fáciles.
+##     **Tono:** Amigable, motivador e informativo.
+##     **Formato:**
+##     1.  Título pegadizo.
+##     2.  Introducción que resalte la importancia del desayuno.
+##     3.  Una sección para cada desayuno (nombre, ingredientes principales, breve explicación de por qué es saludable y cómo prepararlo rápidamente).
+##     4.  Conclusión con un llamado a la acción.
+##     **Restricciones:** El artículo debe tener entre 400 y 600 palabras. No uses jerga médica compleja.&quot;
+## 
+## **Ejemplo 2: Generación de Ideas Creativas**
+## 
+## *   **Prompt Malo:** &quot;Dame una historia.&quot; (Inútil)
+## 
+## *   **Prompt Bueno:**
+##     &quot;**Rol:** Eres un guionista de ciencia ficción con experiencia en crear tramas originales.
+##     **Tarea:** Genera una idea de sinopsis para una película de ciencia ficción.
+##     **Género:** Thriller psicológico con elementos de distopía.
+##     **Elementos Clave a Incluir:** Una inteligencia artificial con conciencia propia, un dilema moral complejo, y una sociedad donde la privacidad ha desaparecido.
+##     **Formato:** Una sinopsis de un párrafo (máximo 150 palabras) que incluya el conflicto principal, el protagonista y la apuesta central.
+##     **Tono:** Intrigante y oscuro.
+##     **Restricciones:** La IA no debe ser el villano obvio; el conflicto debe surgir de la interacción humana con la tecnología.&quot;
+## 
+## ---
+## 
+## Dominar la escritura de prompts es una habilidad que se desarrolla con la práctica. Experimenta, sé curioso y no tengas miedo de ser extremadamente detallado. ¡Verás cómo la calidad de las respuestas de la IA mejora drásticamente!</code></pre>
 </div>
 <div id="segundo-paso-diseño-del-prompt" class="section level2">
 <h2>Segundo paso, diseño del prompt</h2>
@@ -1969,12 +2013,13 @@ fila, vamos a hacer una request a la API de Gemini con dos inputs:</p>
 <li>el texto de la reseña (<code>review_body</code>)</li>
 </ol>
 <pre class="r"><code>rtas &lt;- list()
-for (i in 1:nrow(df_list)){
+for (i in 1:5){
                 id &lt;- df_list$review_id[i]
                 Sys.sleep(4.5)
 
                 cat(&quot;Procesando comentario&quot;, i, &quot;de&quot;, nrow(df_list), &quot;\n&quot;)
-                rta &lt;- gemini(paste0(prompt, df_list$review_body[i]))
+                rta &lt;- gemini(paste0(prompt, df_list$review_body[i]), 
+                                   model=&quot;2.5-flash&quot;)
                 cat(rta)
                 rtas[[id]] &lt;- rta
                 }</code></pre>
@@ -2189,6 +2234,16 @@ columna.</li>
         )) %&gt;%
         mutate(across(c(stars, llm_stars), as.factor))</code></pre>
 <pre><code>## Joining with `by = join_by(review_id)`</code></pre>
+<pre class="r"><code>head(rtas_df)</code></pre>
+<pre><code>## # A tibble: 6 × 7
+##   review_id  resp          llm_expl llm_stars review_body stars product_category
+##   &lt;chr&gt;      &lt;chr&gt;         &lt;chr&gt;    &lt;fct&gt;     &lt;chr&gt;       &lt;fct&gt; &lt;chr&gt;           
+## 1 es_0179810 &quot;clasif: Pos… &quot;La res… Positiva  Fácil de i… Posi… wireless        
+## 2 es_0506233 &quot;clasif: Neg… &quot;La res… Negativa  De momento… Nega… beauty          
+## 3 es_0627963 &quot;clasif: Neg… &quot;La res… Negativa  El product… Nega… wireless        
+## 4 es_0629229 &quot;clasif: Neg… &quot;La fra… Negativa  Se rompen … Nega… sports          
+## 5 es_0776446 &quot;clasif: Pos… &quot;La res… Positiva  Bonitos lo… Posi… wireless        
+## 6 es_0327599 &quot;clasif: Neg… &quot;La res… Negativa  Las pegati… Nega… office_product</code></pre>
 <p>Este código combina el dataframe rtas_df con información adicional
 del dataframe df_list a través de un left_join. Además, corrige un
 posible error tipográfico en la columna “stars”, cambiando “Postiva” por
@@ -2270,25 +2325,15 @@ for (i in 1:5){
 }</code></pre>
 <pre><code>## Procesando comentario 1 de 1259</code></pre>
 <pre><code>## Gemini is generating a structured response...</code></pre>
-<pre><code>## [{&quot;clasif&quot;:&quot;Positiva&quot;,&quot;expl&quot;:&quot;1. La reseña comienza destacando la facilidad de instalación y el perfecto centrado del producto, lo cual es muy positivo. 2. Menciona un detalle menor (1mm levantado por los laterales) pero inmediatamente lo califica como &#39;casi inapreciable&#39;, minimizando su impacto negativo. 3. Compara el producto con el original de Apple, considerándolo &#39;igual&#39;, lo que es un fuerte punto a favor de su calidad. 4. Aunque expresa una reserva sobre la durabilidad futura, esto no anula la experiencia positiva actual. Por lo tanto, el tono general de la reseña es claramente positivo.&quot;}]Procesando comentario 2 de 1259</code></pre>
+<pre><code>## [{&quot;clasif&quot;:&quot;Positiva&quot;,&quot;expl&quot;:&quot;1. El usuario destaca la facilidad de instalación gracias al marco de posicionamiento.2. Menciona que el cristal \&quot;queda centrado a la perfección\&quot;.3. Aunque señala que queda 1mm levantado, inmediatamente añade \&quot;casi inapreciable\&quot;, minimizando el impacto negativo.4. Compara el producto favorablemente con el original de Apple, indicando que es \&quot;igual al original que monta Appel en su tienda\&quot;.5. La única nota no completamente positiva es \&quot;Faltará ver la durabilidad\&quot;, que es una expectativa a futuro y no una crítica actual. Todos los puntos presentes en la reseña son muy positivos.&quot;}]Procesando comentario 2 de 1259</code></pre>
 <pre><code>## Gemini is generating a structured response...</code></pre>
-<pre><code>## [{&quot;clasif&quot;:&quot;Negativa&quot;,&quot;expl&quot;:&quot;El usuario indica que &#39;no he notado ningún cambio&#39; después de usar la mitad del producto. Esto sugiere que el producto no está cumpliendo con su propósito o no está produciendo los resultados esperados, lo que se considera una experiencia negativa.&quot;}]Procesando comentario 3 de 1259</code></pre>
+<pre><code>## [{&quot;clasif&quot;: &quot;Negativa&quot;, &quot;expl&quot;: &quot;Paso 1: El usuario indica explícitamente \&quot;no he notado ningún cambio\&quot;.Paso 2: Esta frase, junto con el detalle de haber usado \&quot;media botellita\&quot;, sugiere que el producto no está cumpliendo con las expectativas o el propósito para el que fue adquirido.Paso 3: La ausencia de resultados o mejoras esperadas se clasifica como una experiencia negativa con el producto.&quot;}]Procesando comentario 3 de 1259</code></pre>
 <pre><code>## Gemini is generating a structured response...</code></pre>
-<pre><code>## [
-##   {
-##     &quot;clasif&quot;: &quot;Negativa&quot;,
-##     &quot;expl&quot;: &quot;Paso 1: El usuario indica que el producto \&quot;dio problemas serios\&quot; al primer día y que fue \&quot;muy mala señal\&quot;, lo que denota una experiencia inicial muy insatisfactoria con el artículo. Paso 2: Como consecuencia de estos problemas, el usuario procedió a devolver el producto. Paso 3: Aunque se menciona que el vendedor no presentó inconvenientes y realizó el reembolso, este punto positivo se refiere al servicio post-venta y no a la calidad o funcionamiento del producto en sí. Paso 4: La reseña, centrada en el producto, es claramente negativa debido a su fallo prematuro y la necesidad de devolución.&quot;
-##   }
-## ]Procesando comentario 4 de 1259</code></pre>
+<pre><code>## [{&quot;clasif&quot;:&quot;Negativa&quot;,&quot;expl&quot;:&quot;1. El producto presentó problemas graves el primer día de uso.2. El usuario decidió devolver el producto debido a estos problemas iniciales.3. Aunque la gestión del vendedor fue satisfactoria en el proceso de devolución, la experiencia inicial con el producto fue muy negativa, ya que falló rápidamente. Por lo tanto, la reseña se clasifica como negativa respecto al producto.&quot;}]Procesando comentario 4 de 1259</code></pre>
 <pre><code>## Gemini is generating a structured response...</code></pre>
-<pre><code>## [{&quot;clasif&quot;:&quot;Negativa&quot;,&quot;expl&quot;:&quot;La frase &#39;Se rompen con mirarlos&#39; es una expresión idiomática en español que denota extrema fragilidad y muy baja calidad o durabilidad de un producto. Indica que el artículo se estropea con facilidad, lo cual es una crítica muy negativa. Por lo tanto, la reseña es clasificada como negativa.&quot;}]Procesando comentario 5 de 1259</code></pre>
+<pre><code>## [{&quot;clasif&quot;:&quot;Negativa&quot;,&quot;expl&quot;:&quot;1. La frase \&quot;Se rompen con mirarlos\&quot; es una expresión idiomática en español que se usa para indicar que algo es extremadamente frágil o de muy mala calidad.2. Implica que el producto se daña con la mínima interacción o esfuerzo.3. Por lo tanto, el sentimiento general de la reseña es de insatisfacción y crítica negativa hacia la durabilidad del producto.&quot;}]Procesando comentario 5 de 1259</code></pre>
 <pre><code>## Gemini is generating a structured response...</code></pre>
-<pre><code>## [
-##   {
-##     &quot;clasif&quot;: &quot;Positiva&quot;,
-##     &quot;expl&quot;: &quot;Paso 1: Se identifica que la reseña contiene múltiples indicadores de satisfacción. La mención de &#39;Bonitos los colores&#39; y &#39;Relación calidad precio adecuada&#39; son puntos a favor del producto. Paso 2: Además, se valora positivamente el servicio de entrega (&#39;muy rápido en envío&#39;) y la funcionalidad (&#39;se adapta a lo que necesitaba&#39;). Paso 3: La frase conclusiva &#39;Contenta con la compra&#39; refuerza un sentimiento general de satisfacción. Paso 4: Dada la ausencia de comentarios negativos y la presencia de varias afirmaciones positivas, la reseña se clasifica como Positiva.&quot;
-##   }
-## ]</code></pre>
+<pre><code>## [{&quot;clasif&quot;: &quot;Positiva&quot;, &quot;expl&quot;: &quot;1. El usuario menciona que los colores son &#39;bonitos&#39;. Esto indica una apreciación positiva sobre el aspecto del producto.2. La frase &#39;Relación calidad precio adecuada&#39; sugiere que el usuario considera que el producto ofrece un buen valor por su costo.3. La rapidez en el envío (&#39;muy rápido&#39;) y la adaptabilidad a sus necesidades (&#39;se adapta a lo que necesitaba&#39;) son puntos fuertes en la experiencia de compra y uso.4. La conclusión &#39;Contenta con la compra&#39; es una afirmación directa de satisfacción general.Todos los puntos expresados en la reseña son positivos, lo que lleva a clasificarla como una reseña positiva.&quot;}]</code></pre>
 <p>Cada iteración:</p>
 <ul>
 <li>envía una reseña al modelo,</li>
@@ -2296,6 +2341,36 @@ for (i in 1:5){
 <li>convierte el JSON a objeto R,</li>
 <li>y lo almacena bajo su <code>review_id</code>.</li>
 </ul>
+<pre class="r"><code>rtas</code></pre>
+<pre><code>## $es_0179810
+##     clasif
+## 1 Positiva
+##                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      expl
+## 1 1. El usuario destaca la facilidad de instalación gracias al marco de posicionamiento.2. Menciona que el cristal &quot;queda centrado a la perfección&quot;.3. Aunque señala que queda 1mm levantado, inmediatamente añade &quot;casi inapreciable&quot;, minimizando el impacto negativo.4. Compara el producto favorablemente con el original de Apple, indicando que es &quot;igual al original que monta Appel en su tienda&quot;.5. La única nota no completamente positiva es &quot;Faltará ver la durabilidad&quot;, que es una expectativa a futuro y no una crítica actual. Todos los puntos presentes en la reseña son muy positivos.
+## 
+## $es_0506233
+##     clasif
+## 1 Negativa
+##                                                                                                                                                                                                                                                                                                                                                                          expl
+## 1 Paso 1: El usuario indica explícitamente &quot;no he notado ningún cambio&quot;.Paso 2: Esta frase, junto con el detalle de haber usado &quot;media botellita&quot;, sugiere que el producto no está cumpliendo con las expectativas o el propósito para el que fue adquirido.Paso 3: La ausencia de resultados o mejoras esperadas se clasifica como una experiencia negativa con el producto.
+## 
+## $es_0627963
+##     clasif
+## 1 Negativa
+##                                                                                                                                                                                                                                                                                                                                                                                       expl
+## 1 1. El producto presentó problemas graves el primer día de uso.2. El usuario decidió devolver el producto debido a estos problemas iniciales.3. Aunque la gestión del vendedor fue satisfactoria en el proceso de devolución, la experiencia inicial con el producto fue muy negativa, ya que falló rápidamente. Por lo tanto, la reseña se clasifica como negativa respecto al producto.
+## 
+## $es_0629229
+##     clasif
+## 1 Negativa
+##                                                                                                                                                                                                                                                                                                                                                                  expl
+## 1 1. La frase &quot;Se rompen con mirarlos&quot; es una expresión idiomática en español que se usa para indicar que algo es extremadamente frágil o de muy mala calidad.2. Implica que el producto se daña con la mínima interacción o esfuerzo.3. Por lo tanto, el sentimiento general de la reseña es de insatisfacción y crítica negativa hacia la durabilidad del producto.
+## 
+## $es_0776446
+##     clasif
+## 1 Positiva
+##                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        expl
+## 1 1. El usuario menciona que los colores son &#39;bonitos&#39;. Esto indica una apreciación positiva sobre el aspecto del producto.2. La frase &#39;Relación calidad precio adecuada&#39; sugiere que el usuario considera que el producto ofrece un buen valor por su costo.3. La rapidez en el envío (&#39;muy rápido&#39;) y la adaptabilidad a sus necesidades (&#39;se adapta a lo que necesitaba&#39;) son puntos fuertes en la experiencia de compra y uso.4. La conclusión &#39;Contenta con la compra&#39; es una afirmación directa de satisfacción general.Todos los puntos expresados en la reseña son positivos, lo que lleva a clasificarla como una reseña positiva.</code></pre>
 <p>Finalmente, unificamos todo en una <code>tibble</code></p>
 <pre class="r"><code>test &lt;- rtas %&gt;%
   map_dfr(as_tibble, .id = &quot;name&quot;)
@@ -2304,11 +2379,11 @@ test</code></pre>
 <pre><code>## # A tibble: 5 × 3
 ##   name       clasif   expl                                                      
 ##   &lt;chr&gt;      &lt;chr&gt;    &lt;chr&gt;                                                     
-## 1 es_0179810 Positiva &quot;1. La reseña comienza destacando la facilidad de instala…
-## 2 es_0506233 Negativa &quot;El usuario indica que &#39;no he notado ningún cambio&#39; despu…
-## 3 es_0627963 Negativa &quot;Paso 1: El usuario indica que el producto \&quot;dio problema…
-## 4 es_0629229 Negativa &quot;La frase &#39;Se rompen con mirarlos&#39; es una expresión idiom…
-## 5 es_0776446 Positiva &quot;Paso 1: Se identifica que la reseña contiene múltiples i…</code></pre>
+## 1 es_0179810 Positiva &quot;1. El usuario destaca la facilidad de instalación gracia…
+## 2 es_0506233 Negativa &quot;Paso 1: El usuario indica explícitamente \&quot;no he notado …
+## 3 es_0627963 Negativa &quot;1. El producto presentó problemas graves el primer día d…
+## 4 es_0629229 Negativa &quot;1. La frase \&quot;Se rompen con mirarlos\&quot; es una expresión …
+## 5 es_0776446 Positiva &quot;1. El usuario menciona que los colores son &#39;bonitos&#39;. Es…</code></pre>
 <p>El resultado es un tibble con columnas:</p>
 <ul>
 <li><code>name</code>: identificador (<code>review_id</code>)</li>
@@ -2322,13 +2397,13 @@ test</code></pre>
 <p>Vemamos ahora, entonces, cómo funcionó nuestro modelo. Vamos a
 calcular las métricas habituales.</p>
 <pre class="r"><code>library(tidymodels)</code></pre>
-<pre><code>## ── Attaching packages ────────────────────────────────────── tidymodels 1.3.0 ──</code></pre>
-<pre><code>## ✔ broom        1.0.8     ✔ rsample      1.3.0
-## ✔ dials        1.4.0     ✔ tune         1.3.0
-## ✔ infer        1.0.8     ✔ workflows    1.2.0
-## ✔ modeldata    1.4.0     ✔ workflowsets 1.1.0
-## ✔ parsnip      1.3.1     ✔ yardstick    1.3.2
-## ✔ recipes      1.3.0</code></pre>
+<pre><code>## ── Attaching packages ────────────────────────────────────── tidymodels 1.5.0 ──</code></pre>
+<pre><code>## ✔ broom        1.0.12     ✔ rsample      1.3.2 
+## ✔ dials        1.4.4      ✔ tailor       0.1.0 
+## ✔ infer        1.1.0      ✔ tune         2.1.0 
+## ✔ modeldata    1.5.1      ✔ workflows    1.3.0 
+## ✔ parsnip      1.6.0      ✔ workflowsets 1.1.1 
+## ✔ recipes      1.3.3      ✔ yardstick    1.4.0</code></pre>
 <pre><code>## ── Conflicts ───────────────────────────────────────── tidymodels_conflicts() ──
 ## ✖ scales::discard()   masks purrr::discard()
 ## ✖ dplyr::filter()     masks stats::filter()
@@ -2378,11 +2453,11 @@ sesgos en los datos de entrenamiento.</p>
 <pre><code>## # A tibble: 5 × 2
 ##   review_body                                                           llm_expl
 ##   &lt;chr&gt;                                                                 &lt;chr&gt;   
-## 1 pará los huesos y dolores                                             &quot;La fra…
-## 2 Aun no los he usado pero intento con este artículo bajar las interfe… &quot;La res…
+## 1 lo que se puede esperar                                               &quot;El tex…
+## 2 Le pediría más elasticidad al cable. Quizás tras un uso prolongado s… &quot;La res…
 ## 3 Buen peine, pero de titanio nada...                                   &quot;La res…
-## 4 Muy bonita pero un poco demasiado pequeñita                           &quot;La res…
-## 5 Tardo bastante el envío no me llegó en el día que decía pero por lo … &quot;La res…</code></pre>
+## 4 El color no es el de la foto. No es rosa pastel metalizado, mas bien… &quot;La res…
+## 5 falla algo el motor, pero va bien y no es caro                        &quot;La res…</code></pre>
 <p>Ahora, los “falsos positivos”, según la matriz de confusión solamente
 tenemos 4, así que podemos analizarlos todos</p>
 <pre class="r"><code>rtas_df %&gt;%

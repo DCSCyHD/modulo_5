@@ -108,13 +108,14 @@ archivo .zip* </u>
 
 [![](imgs/Download.png)](clase5.zip)  
 
+
 #### __Clase 6__
 
 + Temas de clase  
   + ¿Cómo usar LLMs de forma local? Introducción a ollamar.
++ Materiales
+   + [Introducción a ollamaR - Notebook](https://colab.research.google.com/drive/172rjqbe4KTTXiiqQOECKekK8Wkt-8Tod#scrollTo=Mp_SIgdCX44t)
 
-
-[![](imgs/Download.png)](clase6.zip)  
 
 
 #### __Clase Extra: Web Scraping__

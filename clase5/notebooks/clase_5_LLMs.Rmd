@@ -243,7 +243,7 @@ setAPI(api)
 Si no quieren que su API key sea pública (cosa que suele ser una buena práctica, en general) hay varias formas de hacer esto un poquito más seguro. Vamos a ver una muy simple:
 
 ```{r}
-setAPI(read_lines("../gemini_credentials.txt"))
+setAPI(read_lines(("../gemini_credentials.txt")))
 ```
 
 Acá guardamos la key en un archivo de texto y simplemente la cargamos mediante `read_lines()`. De esta forma no se hace visible en el script. Hay otros paquetes y otras formas para hacer esto de forma más sistemática, pero para los efectos de este ejercicio con esto nos alcanza.
@@ -251,8 +251,8 @@ Acá guardamos la key en un archivo de texto y simplemente la cargamos mediante 
 Probemos si ha funcionado:
 
 ```{r}
-test <- gemini("¿Cómo puedo escribir un buen prompt?")
-cat(test)
+test <- gemini_chat("¿Cómo puedo escribir un buen prompt?", model = "2.5-flash")
+cat(test$outputs)
 ```
 
 
@@ -293,8 +293,6 @@ Y vamos a iterar por cada una de las filas del dataset y para cada fila, vamos a
 2. el texto de la reseña (`review_body`)
 
 
-
-
 ```{r eval=FALSE, include=TRUE}
 rtas <- list()
 for (i in 1:5){
@@ -302,7 +300,9 @@ for (i in 1:5){
                 Sys.sleep(4.5)
 
                 cat("Procesando comentario", i, "de", nrow(df_list), "\n")
-                rta <- gemini(paste0(prompt, df_list$review_body[i]))
+                rta <- gemini(paste0(prompt, 
+                                     df_list$review_body[i]),
+                              model="2.5-flash")
                 cat(rta)
                 rtas[[id]] <- rta
                 }
@@ -433,7 +433,6 @@ rtas_df <- rtas_df %>%
 ```{r}
 head(rtas_df)
 ```
-
 
 Este código combina el dataframe rtas_df con información adicional del dataframe df_list a través de un left_join. Además, corrige un posible error tipográfico en la columna "stars", cambiando "Postiva" por "Positiva". El resultado es un dataframe rtas_df actualizado y enriquecido con información de df_list y con una corrección en la columna "stars".
 

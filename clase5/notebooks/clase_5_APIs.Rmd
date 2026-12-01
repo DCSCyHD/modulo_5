@@ -65,7 +65,7 @@ api
 Hasta acá la data todavía está en un formato que no nos sirve. La información está en formato Unidecode en el objeto `content` de nuestra lista,  Por eso vamos a usar la funcion `rawtoChar` para convertir este formato a un string que se vea en formato csv Luego, vamos a leerlo como si fuera una `tibble` 
 
 ```{r}
-api <- read_csv(rawToChar(api$content))
+api <- read_csv(I(rawToChar(api$content)))
 ```
 
 Hagamos un gráfico breve para ver la evolución de la pobreza en este umbral según zonas urbanas y rurales:
