@@ -1,0 +1,58 @@
+---
+title: "Trabajo Final Integrador"
+subtitle: "Detectando conflicto social en noticias"
+output: 
+  html_document:
+    toc: TRUE
+    toc_float: TRUE
+author: "Germán Rosati - Tomás Maguire"
+
+date: "`r format(Sys.time(), '%d %B, %Y')`"
+---
+
+## Introducción
+A lo largo del módulo trabajamos con distintas formas de convertir texto en datos analizables: preprocesamiento, vectorización y entrenamiento de modelos de clasificación. La idea de este trabajo final es que puedan integrar esas herramientas en un problema sustantivo de las ciencias sociales: **identificar de forma automática si una noticia habla o no de un conflicto social**.
+
+Buena parte de la investigación sobre protesta y conflicto social en Argentina se apoya en bases de eventos construidas a partir de la prensa, un trabajo que suele hacerse leyendo nota por nota. Un clasificador automático no reemplaza esa lectura, pero puede ayudar a filtrar grandes volúmenes de noticias.
+
+## El dataset
+Vamos a trabajar con el dataset [`conflicto-social-noticias-4034`](https://huggingface.co/datasets/agusnieto77/conflicto-social-noticias-4034), publicado en Hugging Face por Agustín Nieto y equipo. Se trata de 4.034 notas periodísticas de noticias locales argentinas en español, anotadas manualmente. Contiene los siguientes campos:
+
+- `id`: identificador de la nota.
+- `text`: el texto de la nota.
+- `label`: `CONFLICTO` si la nota contiene un acto colectivo civil/social ligado a una disputa, reclamo, protesta, medida de fuerza o reacción colectiva; `NO_CONFLICTO` en caso contrario.
+- `fold`: un número de 0 a 4 que asigna cada nota a un *fold* fijo de validación cruzada. Los folds mantienen juntas las notas relacionadas entre sí.
+
+Pueden leerlo directamente desde:
+
+```{r eval=FALSE}
+url <- "https://huggingface.co/datasets/agusnieto77/conflicto-social-noticias-4034/resolve/main/data/train.csv"
+```
+
+Lean la [ficha del dataset](https://huggingface.co/datasets/agusnieto77/conflicto-social-noticias-4034) antes de empezar: allí hay información relevante para las decisiones que van a tener que tomar.
+
+## Consigna
+Diseñen e implementen un pipeline completo para **entrenar, evaluar y comparar al menos dos clasificadores** que, a partir del texto de una noticia, predigan si se trata de una nota sobre conflicto social.
+
+El trabajo debe realizarse en R, utilizando `tidytext` y `tidymodels`. Las decisiones sobre cómo explorar el corpus, cómo preprocesar y vectorizar el texto, qué modelos usar, cómo tunearlos y cómo evaluarlos quedan a cargo de ustedes. **Cada decisión tiene que estar justificada.**
+
+El trabajo debe incluir, como mínimo:
+
+1. Un análisis exploratorio del corpus que informe las decisiones posteriores.
+2. El entrenamiento de al menos dos clasificadores distintos.
+3. Una evaluación final sobre las notas con `fold == 0`, que deben quedar reservadas como conjunto de test y no usarse en ningún momento del entrenamiento.
+4. Una comparación entre los modelos y la elección de uno de ellos.
+5. Una interpretación de los resultados que vaya más allá de las métricas: qué aprendió el modelo y en qué se equivoca.
+6. Unas conclusiones (entre 300 y 500 palabras) sobre los alcances y límites de este tipo de herramientas para el estudio del conflicto social.
+
+## Pautas de entrega
+- El trabajo puede realizarse de forma individual o en grupos de hasta 3 personas.
+- Deben entregar un archivo **.Rmd** y su versión renderizada en **.html**. El código debe correr de principio a fin sin errores y los resultados deben ser reproducibles.
+- No alcanza con que el código corra: el texto que acompaña al código es parte central de la evaluación.
+
+## Criterios de evaluación
+- Coherencia y solidez del pipeline diseñado.
+- Justificación de las decisiones metodológicas, en particular de la forma de validar y de las métricas elegidas.
+- Calidad de la comparación entre modelos y del análisis de errores.
+- Claridad en la escritura e interpretación sustantiva de los resultados.
+- Reproducibilidad del código.
