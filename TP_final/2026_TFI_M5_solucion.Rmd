@@ -1,0 +1,583 @@
+---
+title: "Trabajo Final Integrador - Solución de referencia"
+subtitle: "Detectando conflicto social en noticias: LASSO vs. Random Forest con TF-IDF y embeddings"
+output: 
+  html_document:
+    toc: TRUE
+    toc_float: TRUE
+author: "Germán Rosati - Tomás Maguire"
+
+date: "`r format(Sys.time(), '%d %B, %Y')`"
+---
+
+## Introducción
+Esta es una posible resolución del TFI. No es la única: muchas de las decisiones que tomamos acá (cómo preprocesar, cuántos tokens conservar, qué grilla usar, qué métrica optimizar) podrían tomarse de otra manera, siempre que estén justificadas.
+
+Vamos a comparar **cuatro combinaciones** de features y modelos:
+
+|                 | LASSO (regresión logística regularizada) | Random Forest |
+|-----------------|------------------------------------------|---------------|
+| **TF-IDF**      | tfidf + lasso                            | tfidf + rf    |
+| **Embeddings**  | embed + lasso                            | embed + rf    |
+
+Para los embeddings usamos el mismo modelo que en la clase 4: los vectores word2vec entrenados por Cristian Cardellino sobre el *Spanish Billion Words Corpus* ([SBWCE](https://crscardellino.net/SBWCE/)).
+
+## Librerías
+
+```{r message=FALSE, warning=FALSE}
+library(tidyverse)
+library(tidytext)
+library(tidymodels)
+library(textrecipes)
+library(stopwords)
+library(word2vec)
+library(ranger)
+library(glmnet)
+
+tidymodels_prefer()
+```
+
+## Carga de datos
+
+```{r}
+url <- "https://huggingface.co/datasets/agusnieto77/conflicto-social-noticias-4034/resolve/main/data/train.csv"
+noticias <- read_csv(url)
+
+glimpse(noticias)
+```
+
+Convertimos `label` en factor. `yardstick` toma por defecto el **primer nivel** como la clase "positiva", así que ponemos `CONFLICTO` primero: todas las métricas (precision, recall, F1) van a estar calculadas respecto de la detección de conflicto.
+
+```{r}
+niveles <- c("CONFLICTO", "NO_CONFLICTO")
+
+noticias <- noticias %>%
+        mutate(label = factor(label, levels = niveles))
+```
+
+## Análisis exploratorio
+
+### Distribución de la variable a predecir
+
+```{r}
+noticias %>%
+        count(label) %>%
+        mutate(prop = n / sum(n))
+```
+
+El dataset está **desbalanceado**: cerca del 22% de las notas son de conflicto. Un clasificador que prediga siempre `NO_CONFLICTO` tendría una accuracy cercana al 78% sin haber aprendido nada. Por eso la accuracy no va a ser una buena métrica para comparar modelos; vamos a mirar sobre todo el área bajo la curva precision-recall (PR AUC), el F1 y el recall de la clase `CONFLICTO`.
+
+Veamos cómo se distribuye en cada fold:
+
+```{r}
+noticias %>%
+        count(fold, label) %>%
+        group_by(fold) %>%
+        mutate(prop = n / sum(n)) %>%
+        select(-n) %>%
+        pivot_wider(names_from = label, values_from = prop)
+```
+
+Los folds están estratificados: la proporción de conflicto es similar en todos.
+
+### Longitud de las notas
+
+```{r}
+noticias %>%
+        mutate(n_palabras = str_count(text, "\\S+")) %>%
+        ggplot(aes(x = n_palabras, fill = label)) +
+        geom_density(alpha = 0.5) +
+        scale_x_log10() +
+        labs(x = "Cantidad de palabras (escala log)", y = "Densidad", fill = NULL) +
+        theme_minimal()
+```
+
+```{r}
+noticias %>%
+        mutate(n_palabras = str_count(text, "\\S+")) %>%
+        group_by(label) %>%
+        summarise(media = mean(n_palabras),
+                  mediana = median(n_palabras),
+                  min = min(n_palabras),
+                  max = max(n_palabras))
+```
+
+### Vocabulario por clase
+Tokenizamos, eliminamos stopwords y comparamos las palabras más frecuentes en cada clase.
+
+```{r}
+stop_es <- tibble(word = stopwords("es", source = "snowball"))
+
+tokens <- noticias %>%
+        unnest_tokens(word, text) %>%
+        filter(!str_detect(word, "[[:digit:]]")) %>%
+        anti_join(stop_es, by = "word")
+
+tokens %>%
+        count(label, word, sort = TRUE) %>%
+        group_by(label) %>%
+        slice_max(n, n = 20) %>%
+        ggplot(aes(x = n, y = reorder_within(word, n, label))) +
+        geom_col() +
+        scale_y_reordered() +
+        facet_wrap(~label, scales = "free") +
+        labs(x = "Frecuencia", y = NULL) +
+        theme_minimal()
+```
+
+Las palabras más frecuentes se parecen bastante entre clases (vocabulario periodístico general). Para ver qué distingue a cada clase calculamos el TF-IDF tratando a cada clase como si fuera un único documento:
+
+```{r}
+tokens %>%
+        count(label, word) %>%
+        bind_tf_idf(word, label, n) %>%
+        group_by(label) %>%
+        slice_max(tf_idf, n = 20) %>%
+        ggplot(aes(x = tf_idf, y = reorder_within(word, tf_idf, label))) +
+        geom_col() +
+        scale_y_reordered() +
+        facet_wrap(~label, scales = "free") +
+        labs(x = "TF-IDF", y = NULL) +
+        theme_minimal()
+```
+
+Con solo dos "documentos", el TF-IDF destaca palabras que aparecen en una clase y no en la otra, que suelen ser poco frecuentes. Una alternativa más robusta es el log-odds ratio de cada palabra entre clases:
+
+```{r}
+tokens %>%
+        count(word, label) %>%
+        filter(n >= 10) %>%
+        pivot_wider(names_from = label, values_from = n, values_fill = 0) %>%
+        mutate(log_odds = log((CONFLICTO + 1) / sum(CONFLICTO + 1)) -
+                       log((NO_CONFLICTO + 1) / sum(NO_CONFLICTO + 1))) %>%
+        slice_max(abs(log_odds), n = 30) %>%
+        mutate(clase = if_else(log_odds > 0, "CONFLICTO", "NO_CONFLICTO")) %>%
+        ggplot(aes(x = log_odds, y = fct_reorder(word, log_odds), fill = clase)) +
+        geom_col() +
+        labs(x = "Log-odds ratio (CONFLICTO / NO_CONFLICTO)", y = NULL, fill = NULL) +
+        theme_minimal()
+```
+
+Acá aparece un vocabulario mucho más claro asociado al conflicto (paro, huelga, gremio, trabajadores, reclamo, protesta, etc.). Esto sugiere que un modelo lineal sobre una bolsa de palabras ya debería tener un desempeño razonable.
+
+## Preprocesamiento
+Aplicamos una limpieza sencilla: eliminamos dígitos y signos de puntuación, pasamos a minúscula y colapsamos espacios. **No** eliminamos los acentos: el embedding SBWCE y la lista de stopwords en español los conservan, y si los sacamos perderíamos coincidencias.
+
+```{r}
+limpiar_texto <- function(x){
+        x %>%
+                str_replace_all("[[:digit:]]+", " ") %>%
+                str_replace_all("[[:punct:]]", " ") %>%
+                str_to_lower() %>%
+                str_squish()
+}
+
+noticias <- noticias %>%
+        mutate(text = limpiar_texto(text))
+```
+
+## Partición y esquema de validación
+Usamos los folds que trae el dataset:
+
+- **Test**: notas con `fold == 0`. No se tocan hasta la evaluación final.
+- **Entrenamiento**: notas con `fold` entre 1 y 4.
+- **Validación cruzada**: 4 folds, usando la columna `fold` como grupo.
+
+¿Por qué no hacer una partición aleatoria? Porque el dataset tiene **notas relacionadas entre sí** (por ejemplo, distintas notas sobre el mismo hecho). Si una va a train y otra a test, el modelo "ve" el hecho en el entrenamiento y la evaluación queda inflada. Los folds del dataset ya fueron construidos para que las notas relacionadas queden juntas; usarlos evita esa filtración y además hace que los resultados sean comparables entre grupos.
+
+```{r}
+train <- noticias %>% filter(fold != 0)
+test  <- noticias %>% filter(fold == 0)
+
+set.seed(123)
+cv_folds <- group_vfold_cv(train, group = fold)
+cv_folds
+```
+
+## Features
+
+### Receta TF-IDF
+Tokenizamos, eliminamos stopwords, nos quedamos con los 3000 tokens más frecuentes y ponderamos por TF-IDF. Todos estos pasos se estiman solo con los datos de entrenamiento de cada fold.
+
+```{r}
+rec_tfidf <- recipe(label ~ text + id + fold, data = train) %>%
+        update_role(id, fold, new_role = "ID") %>%
+        step_tokenize(text) %>%
+        step_stopwords(text, language = "es") %>%
+        step_tokenfilter(text, max_tokens = 3000) %>%
+        step_tfidf(text)
+```
+
+```{r}
+rec_tfidf %>% prep() %>% bake(new_data = train[1:5, ]) %>% select(1:10)
+```
+
+### Receta con embeddings (SBWCE)
+Como en la clase 4, cada nota queda representada por el **promedio** de los vectores de sus palabras, es decir, un vector de 300 dimensiones.
+
+Primero hay que descargar el archivo binario del embedding desde la [página del SBWCE](https://crscardellino.net/SBWCE/) y ajustar la ruta.
+
+```{r}
+load_embeddings <- function(path=NULL, type=c("w2v", "ft")){
+        if (type=="w2v"){
+                embedding <- word2vec::read.wordvectors(path, 
+                                                        type = "bin", 
+                                                        normalize = TRUE) %>%
+                        as_tibble(rownames="word")
+        }
+        else if (type=="ft"){
+                model <- fastTextR::ft_load(path)
+                words <- fastTextR::ft_words(model)
+                embedding <- fastTextR::ft_word_vectors(model,
+                                                        words) %>%
+                        as_tibble(rownames="word")
+        }
+        
+        return(embedding)
+}
+
+path_embedding <- "../../../../word_embeddings/data/embeddings/word2vec/sbw_vectors.bin"
+
+embedding <- load_embeddings(path = path_embedding, type = "w2v")
+```
+
+El embedding completo tiene alrededor de un millón de palabras. Para ahorrar memoria y tiempo, nos quedamos solo con las palabras que aparecen en nuestro corpus:
+
+```{r}
+vocabulario <- noticias %>%
+        unnest_tokens(word, text) %>%
+        distinct(word)
+
+embedding <- embedding %>%
+        semi_join(vocabulario, by = "word")
+
+dim(embedding)
+```
+
+¿Qué proporción del vocabulario del corpus está cubierta por el embedding?
+
+```{r}
+nrow(embedding) / nrow(vocabulario)
+```
+
+```{r}
+rec_embed <- recipe(label ~ text + id + fold, data = train) %>%
+        update_role(id, fold, new_role = "ID") %>%
+        step_tokenize(text) %>%
+        step_stopwords(text, language = "es") %>%
+        step_word_embeddings(text, embeddings = embedding, aggregation = "mean")
+```
+
+Eliminamos las stopwords también aquí: al promediar, las palabras muy frecuentes y poco informativas ("el", "de", "que") "tiran" a todos los documentos hacia el mismo centro y hacen que se parezcan más entre sí.
+
+Este paso no "aprende" nada de los datos (el embedding ya está entrenado), así que no hay riesgo de filtración al incluirlo en la receta.
+
+## Modelos
+
+### LASSO
+Regresión logística con penalización L1 (`mixture = 1`). Tuneamos `penalty`.
+
+```{r}
+lasso_spec <- logistic_reg(penalty = tune(), mixture = 1) %>%
+        set_mode("classification") %>%
+        set_engine("glmnet")
+
+grid_lasso <- grid_regular(penalty(range = c(-5, 0)), levels = 30)
+```
+
+### Random Forest
+Fijamos `trees = 500` y tuneamos `mtry` y `min_n`. El rango de `mtry` depende de la cantidad de predictores: 3000 en TF-IDF y 300 en embeddings, así que definimos una grilla para cada caso.
+
+```{r}
+rf_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = 500) %>%
+        set_mode("classification") %>%
+        set_engine("ranger", importance = "impurity", num.threads = parallel::detectCores() - 1)
+
+grid_rf_tfidf <- grid_regular(mtry(range = c(30, 300)),
+                              min_n(range = c(2, 20)),
+                              levels = 3)
+
+grid_rf_embed <- grid_regular(mtry(range = c(10, 100)),
+                              min_n(range = c(2, 20)),
+                              levels = 3)
+```
+
+### Workflows
+
+```{r}
+wf_tfidf_lasso <- workflow() %>% add_recipe(rec_tfidf) %>% add_model(lasso_spec)
+wf_tfidf_rf    <- workflow() %>% add_recipe(rec_tfidf) %>% add_model(rf_spec)
+wf_embed_lasso <- workflow() %>% add_recipe(rec_embed) %>% add_model(lasso_spec)
+wf_embed_rf    <- workflow() %>% add_recipe(rec_embed) %>% add_model(rf_spec)
+```
+
+## Entrenamiento y tuneo
+Definimos las métricas a calcular. Las de clase (precision, recall, F1, accuracy) usan un umbral de 0.5; las de probabilidad (ROC AUC y PR AUC) no dependen del umbral.
+
+```{r}
+metricas <- metric_set(pr_auc, roc_auc, f_meas, precision, recall, accuracy)
+```
+
+Como el tuneo de los random forests puede tardar, guardamos los resultados en archivos `.rds`: si el archivo existe se lee y si no, se entrena y se guarda.
+
+```{r}
+dir.create("./models", showWarnings = FALSE)
+
+tunear <- function(wf, grid, path){
+        if (file.exists(path)) {
+                return(read_rds(path))
+        }
+        set.seed(456)
+        res <- tune_grid(wf,
+                         resamples = cv_folds,
+                         grid = grid,
+                         metrics = metricas,
+                         control = control_grid(save_pred = TRUE, save_workflow = TRUE))
+        write_rds(res, path)
+        res
+}
+```
+
+```{r}
+tictoc::tic()
+tune_tfidf_lasso <- tunear(wf_tfidf_lasso, grid_lasso,    "./models/tune_tfidf_lasso.rds")
+tune_tfidf_rf    <- tunear(wf_tfidf_rf,    grid_rf_tfidf, "./models/tune_tfidf_rf.rds")
+tune_embed_lasso <- tunear(wf_embed_lasso, grid_lasso,    "./models/tune_embed_lasso.rds")
+tune_embed_rf    <- tunear(wf_embed_rf,    grid_rf_embed, "./models/tune_embed_rf.rds")
+tictoc::toc()
+```
+
+### Resultados de la validación cruzada
+
+```{r}
+autoplot(tune_tfidf_lasso, metric = c("pr_auc", "roc_auc")) + labs(title = "TF-IDF + LASSO")
+autoplot(tune_tfidf_rf,    metric = c("pr_auc", "roc_auc")) + labs(title = "TF-IDF + RF")
+autoplot(tune_embed_lasso, metric = c("pr_auc", "roc_auc")) + labs(title = "Embeddings + LASSO")
+autoplot(tune_embed_rf,    metric = c("pr_auc", "roc_auc")) + labs(title = "Embeddings + RF")
+```
+
+### Selección de hiperparámetros
+Usamos la **PR AUC** como métrica de selección. A diferencia de la ROC AUC, se concentra en la clase minoritaria: mide qué tan bien el modelo encuentra notas de conflicto (recall) sin llenarse de falsos positivos (precision). Con clases desbalanceadas, la ROC AUC suele dar valores altos aun para modelos mediocres en la clase positiva.
+
+Para LASSO elegimos el modelo más regularizado (más simple) dentro de un error estándar del mejor. Para RF, el mejor numéricamente.
+
+```{r}
+best_tfidf_lasso <- select_by_one_std_err(tune_tfidf_lasso, desc(penalty), metric = "pr_auc")
+best_tfidf_rf    <- select_best(tune_tfidf_rf, metric = "pr_auc")
+best_embed_lasso <- select_by_one_std_err(tune_embed_lasso, desc(penalty), metric = "pr_auc")
+best_embed_rf    <- select_best(tune_embed_rf, metric = "pr_auc")
+```
+
+Juntemos en una tabla el desempeño en validación cruzada de los cuatro modelos elegidos:
+
+```{r}
+resumen_cv <- function(tune_res, best, nombre){
+        collect_metrics(tune_res) %>%
+                semi_join(best, by = ".config") %>%
+                select(.metric, mean) %>%
+                mutate(modelo = nombre)
+}
+
+bind_rows(
+        resumen_cv(tune_tfidf_lasso, best_tfidf_lasso, "tfidf + lasso"),
+        resumen_cv(tune_tfidf_rf,    best_tfidf_rf,    "tfidf + rf"),
+        resumen_cv(tune_embed_lasso, best_embed_lasso, "embed + lasso"),
+        resumen_cv(tune_embed_rf,    best_embed_rf,    "embed + rf")
+) %>%
+        pivot_wider(names_from = .metric, values_from = mean) %>%
+        arrange(desc(pr_auc))
+```
+
+### Ajuste del umbral de clasificación
+Con clases desbalanceadas, el umbral de 0.5 no suele ser el mejor: los modelos tienden a asignar probabilidades bajas a la clase minoritaria y entonces el recall de `CONFLICTO` queda bajo. Elegimos para cada modelo el umbral que maximiza el F1 **usando las predicciones de validación cruzada** (nunca el test, para no filtrar información).
+
+```{r}
+elegir_umbral <- function(tune_res, best){
+        preds <- collect_predictions(tune_res, parameters = best)
+        tibble(umbral = seq(0.05, 0.95, by = 0.01)) %>%
+                mutate(f1 = map_dbl(umbral, function(u){
+                        preds %>%
+                                mutate(.pred_class = factor(if_else(.pred_CONFLICTO >= u,
+                                                                    "CONFLICTO", "NO_CONFLICTO"),
+                                                            levels = niveles)) %>%
+                                f_meas(label, .pred_class) %>%
+                                pull(.estimate)
+                })) %>%
+                slice_max(f1, n = 1, with_ties = FALSE)
+}
+
+umbrales <- bind_rows(
+        elegir_umbral(tune_tfidf_lasso, best_tfidf_lasso) %>% mutate(modelo = "tfidf + lasso"),
+        elegir_umbral(tune_tfidf_rf,    best_tfidf_rf)    %>% mutate(modelo = "tfidf + rf"),
+        elegir_umbral(tune_embed_lasso, best_embed_lasso) %>% mutate(modelo = "embed + lasso"),
+        elegir_umbral(tune_embed_rf,    best_embed_rf)    %>% mutate(modelo = "embed + rf")
+)
+
+umbrales
+```
+
+## Evaluación sobre el conjunto de test
+Ajustamos los cuatro workflows finales sobre todo el conjunto de entrenamiento y predecimos sobre el test (`fold == 0`).
+
+```{r}
+modelos_finales <- list(
+        "tfidf + lasso" = finalize_workflow(wf_tfidf_lasso, best_tfidf_lasso),
+        "tfidf + rf"    = finalize_workflow(wf_tfidf_rf,    best_tfidf_rf),
+        "embed + lasso" = finalize_workflow(wf_embed_lasso, best_embed_lasso),
+        "embed + rf"    = finalize_workflow(wf_embed_rf,    best_embed_rf)
+)
+
+set.seed(789)
+fits <- map(modelos_finales, ~ fit(.x, data = train))
+```
+
+```{r}
+predecir <- function(fit, nombre){
+        u <- umbrales %>% filter(modelo == nombre) %>% pull(umbral)
+        test %>%
+                select(id, text, label) %>%
+                bind_cols(predict(fit, test, type = "prob")) %>%
+                mutate(.pred_class = factor(if_else(.pred_CONFLICTO >= u,
+                                                    "CONFLICTO", "NO_CONFLICTO"),
+                                            levels = niveles),
+                       modelo = nombre)
+}
+
+preds_test <- imap(fits, predecir) %>% bind_rows()
+```
+
+### Métricas
+
+```{r}
+metricas_test <- preds_test %>%
+        group_by(modelo) %>%
+        metricas(truth = label, estimate = .pred_class, .pred_CONFLICTO) %>%
+        select(modelo, .metric, .estimate) %>%
+        pivot_wider(names_from = .metric, values_from = .estimate) %>%
+        arrange(desc(pr_auc))
+
+metricas_test
+```
+
+### Matrices de confusión
+
+```{r}
+preds_test %>%
+        group_by(modelo) %>%
+        group_map(~ conf_mat(.x, truth = label, estimate = .pred_class) %>%
+                          autoplot(type = "heatmap") +
+                          labs(title = .y$modelo))
+```
+
+### Curvas ROC y precision-recall
+
+```{r}
+preds_test %>%
+        group_by(modelo) %>%
+        roc_curve(label, .pred_CONFLICTO) %>%
+        autoplot() +
+        labs(title = "Curvas ROC sobre test")
+```
+
+```{r}
+preds_test %>%
+        group_by(modelo) %>%
+        pr_curve(label, .pred_CONFLICTO) %>%
+        autoplot() +
+        labs(title = "Curvas precision-recall sobre test")
+```
+
+## Interpretación
+
+### ¿Qué aprendió el LASSO sobre TF-IDF?
+En `glmnet`, el modelo estima la probabilidad del **segundo** nivel del factor (`NO_CONFLICTO`). Por lo tanto, los coeficientes **negativos** empujan hacia `CONFLICTO` y los positivos hacia `NO_CONFLICTO`.
+
+```{r}
+coefs_lasso <- fits[["tfidf + lasso"]] %>%
+        tidy() %>%
+        filter(term != "(Intercept)", estimate != 0) %>%
+        mutate(term = str_remove(term, "tfidf_text_"),
+               clase = if_else(estimate < 0, "CONFLICTO", "NO_CONFLICTO"))
+
+coefs_lasso %>% count(clase)
+
+coefs_lasso %>%
+        group_by(clase) %>%
+        slice_max(abs(estimate), n = 20) %>%
+        ggplot(aes(x = abs(estimate), y = fct_reorder(term, abs(estimate)), fill = clase)) +
+        geom_col(show.legend = FALSE) +
+        facet_wrap(~clase, scales = "free") +
+        labs(x = "|Coeficiente|", y = NULL) +
+        theme_minimal()
+```
+
+De los 3000 tokens, el LASSO conserva solo una parte con coeficientes distintos de cero: esa es la selección de variables que hace la penalización L1.
+
+### ¿Qué aprendió el Random Forest sobre TF-IDF?
+
+```{r}
+fits[["tfidf + rf"]] %>%
+        extract_fit_engine() %>%
+        pluck("variable.importance") %>%
+        enframe(name = "token", value = "importancia") %>%
+        mutate(token = str_remove(token, "tfidf_text_")) %>%
+        slice_max(importancia, n = 25) %>%
+        ggplot(aes(x = importancia, y = fct_reorder(token, importancia))) +
+        geom_col() +
+        labs(x = "Importancia (impureza)", y = NULL) +
+        theme_minimal()
+```
+
+La importancia del RF no tiene signo: indica qué tokens ayudan a separar las clases, pero no hacia cuál empujan.
+
+Con los embeddings la interpretación es más difícil: los predictores son dimensiones de un espacio vectorial que no tienen un significado directo. Es uno de los costos de usar este tipo de features.
+
+### Análisis de errores
+Tomamos el modelo con mejor PR AUC en test y miramos algunos falsos positivos y falsos negativos.
+
+```{r}
+mejor_modelo <- metricas_test$modelo[1]
+mejor_modelo
+
+errores <- preds_test %>%
+        filter(modelo == mejor_modelo, label != .pred_class) %>%
+        mutate(tipo = if_else(label == "CONFLICTO", "Falso negativo", "Falso positivo"))
+
+errores %>% count(tipo)
+```
+
+**Falsos positivos** (el modelo dice conflicto, pero la nota no fue codificada así), ordenados por la confianza del modelo:
+
+```{r}
+errores %>%
+        filter(tipo == "Falso positivo") %>%
+        slice_max(.pred_CONFLICTO, n = 5) %>%
+        transmute(id, prob = round(.pred_CONFLICTO, 2), texto = str_trunc(text, 400)) %>%
+        knitr::kable()
+```
+
+**Falsos negativos** (notas de conflicto que el modelo no detectó):
+
+```{r}
+errores %>%
+        filter(tipo == "Falso negativo") %>%
+        slice_min(.pred_CONFLICTO, n = 5) %>%
+        transmute(id, prob = round(.pred_CONFLICTO, 2), texto = str_trunc(text, 400)) %>%
+        knitr::kable()
+```
+
+Al leer estos casos conviene preguntarse:
+
+- ¿Los falsos positivos hablan de conflicto pero no de un **acto colectivo civil/social** (por ejemplo, un delito individual, una disputa entre partidos o un conflicto armado)? En ese caso el modelo captura el "tema", pero no la definición operativa que usaron quienes anotaron.
+- ¿Los falsos negativos mencionan el hecho de conflicto de forma lateral, en una nota que trata principalmente de otra cosa? Al promediar o sumar todo el texto, una mención breve se diluye.
+- ¿Hay casos dudosos que incluso para una persona serían difíciles de codificar?
+
+## Conclusiones
+Algunas observaciones que deberían surgir del ejercicio (los números concretos dependen de la corrida):
+
+- **TF-IDF vs. embeddings.** En este tipo de tarea, donde la clase se asocia a un vocabulario bastante específico (paro, huelga, gremio, reclamo, protesta), las representaciones de bolsa de palabras suelen funcionar tan bien o mejor que el promedio de embeddings. Promediar todas las palabras de notas largas "aplana" la señal: unas pocas palabras clave quedan diluidas entre cientos de palabras genéricas. Los embeddings, a cambio, generalizan mejor a sinónimos que no aparecen en el entrenamiento.
+- **LASSO vs. Random Forest.** Con miles de features dispersas y pocos miles de documentos, los modelos lineales regularizados suelen ser muy competitivos frente a los RF, además de ser más rápidos e interpretables. El RF puede ganar algo cuando las features son densas y de menor dimensión, como en el caso de los embeddings.
+- **El desbalance importa.** La accuracy de todos los modelos es alta y no permite distinguirlos. La PR AUC, el F1 y el recall de la clase `CONFLICTO` son mucho más informativos. Ajustar el umbral de decisión con las predicciones de validación cruzada mejora el recall de forma notoria respecto del umbral de 0.5.
+- **La validación importa.** Usar los folds agrupados del dataset evita que notas relacionadas queden en train y test a la vez, lo que daría resultados demasiado optimistas.
+- **Alcances y límites.** El clasificador puede funcionar como un filtro para reducir la cantidad de notas a leer, pero sus errores no son aleatorios: tiende a confundir el tema "conflicto" con la definición operativa de acto de conflicto social. Para usarlo en una investigación habría que priorizar el recall (no perder hechos) y revisar manualmente lo que el modelo marca como conflicto. Además, el modelo está entrenado en un dominio específico (prensa local argentina de un período dado) y su desempeño en otros medios o épocas no está validado.
+- **Posibles mejoras.** Agregar bigramas (`step_ngram()`), probar técnicas de balanceo (`themis::step_downsample()`), ponderar los embeddings por TF-IDF en lugar de promediarlos, o usar modelos de lenguaje preentrenados como los que vimos en la clase 5.
