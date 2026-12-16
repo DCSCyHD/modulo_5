@@ -236,7 +236,7 @@ load_embeddings <- function(path=NULL, type=c("w2v", "ft")){
         return(embedding)
 }
 
-path_embedding <- "../../../../word_embeddings/data/embeddings/word2vec/sbw_vectors.bin"
+path_embedding <- "../../../word_embeddings/data/embeddings/word2vec/sbw_vectors.bin"
 
 embedding <- load_embeddings(path = path_embedding, type = "w2v")
 ```
@@ -552,8 +552,7 @@ errores %>% count(tipo)
 errores %>%
         filter(tipo == "Falso positivo") %>%
         slice_max(.pred_CONFLICTO, n = 5) %>%
-        transmute(id, prob = round(.pred_CONFLICTO, 2), texto = str_trunc(text, 400)) %>%
-        knitr::kable()
+        transmute(id, prob = round(.pred_CONFLICTO, 2), texto = str_trunc(text, 400))
 ```
 
 **Falsos negativos** (notas de conflicto que el modelo no detectó):
@@ -562,8 +561,7 @@ errores %>%
 errores %>%
         filter(tipo == "Falso negativo") %>%
         slice_min(.pred_CONFLICTO, n = 5) %>%
-        transmute(id, prob = round(.pred_CONFLICTO, 2), texto = str_trunc(text, 400)) %>%
-        knitr::kable()
+        transmute(id, prob = round(.pred_CONFLICTO, 2), texto = str_trunc(text, 400))
 ```
 
 Al leer estos casos conviene preguntarse:

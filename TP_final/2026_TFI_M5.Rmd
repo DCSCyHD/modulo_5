@@ -43,7 +43,7 @@ El trabajo debe incluir, como mínimo:
 3. Una evaluación final sobre las notas con `fold == 0`, que deben quedar reservadas como conjunto de test y no usarse en ningún momento del entrenamiento.
 4. Una comparación entre los modelos y la elección de uno de ellos.
 5. Una interpretación de los resultados que vaya más allá de las métricas: qué aprendió el modelo y en qué se equivoca.
-6. Unas conclusiones (entre 300 y 500 palabras) sobre los alcances y límites de este tipo de herramientas para el estudio del conflicto social.
+6. Unas conclusiones (entre 300 y 500 palabras).
 
 ## Pautas de entrega
 - El trabajo puede realizarse de forma individual o en grupos de hasta 3 personas.
