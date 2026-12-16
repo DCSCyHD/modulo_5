@@ -282,7 +282,7 @@ lasso_spec <- logistic_reg(penalty = tune(), mixture = 1) %>%
         set_mode("classification") %>%
         set_engine("glmnet")
 
-grid_lasso <- grid_regular(penalty(range = c(-5, 0)), levels = 30)
+grid_lasso <- grid_regular(penalty(range = c(-5, -1)), levels = 30)
 ```
 
 ### Random Forest
@@ -332,7 +332,7 @@ tunear <- function(wf, grid, path){
                          resamples = cv_folds,
                          grid = grid,
                          metrics = metricas,
-                         control = control_grid(save_pred = TRUE, save_workflow = TRUE))
+                         control = control_grid(save_pred = TRUE, save_workflow = FALSE))
         write_rds(res, path)
         res
 }
